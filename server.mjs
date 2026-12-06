@@ -102,12 +102,24 @@ function filenameDate({ name }) {
   return plausible(ymd) ? ymd : null;
 }
 
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+
+/** Photos exports name folders like "Shanghai, September 26, 2023", which is often the only date left. */
+function folderDate({ folder }) {
+  const match = folder.match(/\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2}),?\s+((?:19|20)\d{2})\b/i);
+  if (!match) return filenameDate({ name: folder });
+  const ymd = `${match[3]}-${pad(MONTHS.indexOf(match[1].toLowerCase()) + 1)}-${pad(Number(match[2]))}`;
+  return plausible(ymd) && !Number.isNaN(Date.parse(ymd)) ? ymd : null;
+}
+
 /** Best date we can find, and how far to trust it. */
-async function detectDate({ file, name, kind, modified }) {
+async function detectDate({ file, name, kind, modified, folder }) {
   const fromCamera = kind === 'video' ? await videoDate({ file }) : await exifDate({ file });
   if (fromCamera) return { date: fromCamera, confidence: 'camera' };
   const fromName = filenameDate({ name });
   if (fromName) return { date: fromName, confidence: 'filename' };
+  const fromFolder = folderDate({ folder });
+  if (fromFolder) return { date: fromFolder, confidence: 'folder' };
   if (Number.isFinite(modified) && modified > 0) {
     const ymd = localYmd(new Date(modified));
     if (plausible(ymd)) return { date: ymd, confidence: 'file' };
@@ -135,14 +147,14 @@ async function toClip({ source, target, poster }) {
 }
 
 /** Heavy work (conversion, date reading) happens outside the project lock so uploads run in parallel. */
-async function convertUpload({ projectId, tmpFile, name, modified }) {
+async function convertUpload({ projectId, tmpFile, name, modified, folder }) {
   const ext = path.extname(name).toLowerCase();
   const kind = IMAGE_EXT.has(ext) ? 'photo' : VIDEO_EXT.has(ext) ? 'video' : null;
   if (!kind) return null;
 
   const id = crypto.randomBytes(6).toString('hex');
   const mediaDir = path.join(projectDir(projectId), 'media');
-  const detected = await detectDate({ file: tmpFile, name, kind, modified });
+  const detected = await detectDate({ file: tmpFile, name, kind, modified, folder });
 
   const still = `${id}.jpg`;
   const clip = kind === 'video' ? `${id}.mp4` : null;
@@ -231,6 +243,41 @@ async function serveFile({ res, root, rel }) {
   fs.createReadStream(file).pipe(res);
 }
 
+/** Sample timelines with grey placeholders, so the timeline page can be designed without uploading anything. */
+const PREVIEW_DATES = {
+  year: ['2003-06-15', '2006-06-15', '2012-03-02', '2021-01-09', '2021-12-08', '2023-07-05', '2023-09-26', '2024-09-06', '2025-02-06', '2025-12-16', '2026-03-19', '2026-11-12'],
+  month: ['2026-01-10', '2026-01-24', '2026-02-14', '2026-03-08', '2026-04-19', '2026-05-30', '2026-06-21', '2026-07-04', '2026-08-15', '2026-08-29'],
+  day: ['2026-12-01', '2026-12-01', '2026-12-03', '2026-12-04', '2026-12-04', '2026-12-04', '2026-12-09', '2026-12-12', '2026-12-18', '2026-12-18', '2026-12-24', '2026-12-30'],
+};
+const PREVIEW_SHAPES = [[3, 4], [4, 3], [9, 19], [1, 1], [3, 4], [4, 3]];
+
+async function servePreview({ res, parts }) {
+  const span = parts[1];
+  if (!span) {
+    res.writeHead(200, { 'content-type': MIME['.html'] });
+    return res.end(`<!doctype html><meta charset="utf-8"><title>Preview</title><body style="font:16px system-ui;padding:48px;line-height:2">
+      <p>Sample timelines with placeholder photos:</p>
+      ${Object.keys(PREVIEW_DATES).map((key) => `<a href="/preview/${key}/">${key} spread</a><br>`).join('')}`);
+  }
+  const dates = PREVIEW_DATES[span];
+  if (!dates) return send(res, 404, { error: 'not found' });
+
+  if (parts[2] === 'data.js') {
+    const items = dates.map((date, i) => ({ date, src: `media/${i}.svg` }));
+    res.writeHead(200, { 'content-type': MIME['.js'] });
+    return res.end(`window.TIMELINE = ${JSON.stringify({ title: `Preview (${span})`, items })};\n`);
+  }
+  if (parts[2] === 'media' && parts[3]) {
+    const n = Number.parseInt(parts[3], 10);
+    if (!Number.isInteger(n) || n < 0 || n >= dates.length) return send(res, 404, { error: 'not found' });
+    const [w, h] = PREVIEW_SHAPES[n % PREVIEW_SHAPES.length];
+    const lightness = 78 + ((n * 7) % 14);
+    res.writeHead(200, { 'content-type': 'image/svg+xml' });
+    return res.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w * 100} ${h * 100}"><rect width="100%" height="100%" fill="hsl(30 12% ${lightness}%)"/></svg>`);
+  }
+  return serveFile({ res, root: path.join(HERE, 'template'), rel: 'index.html' });
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host}`);
   const parts = url.pathname.split('/').filter(Boolean);
@@ -256,6 +303,7 @@ const server = http.createServer(async (req, res) => {
         if (existing.items.length >= MAX_ITEMS) return send(res, 400, { error: 'too many files in one timeline' });
         const name = url.searchParams.get('name') ?? 'file';
         const modified = Number(url.searchParams.get('modified'));
+        const folder = (url.searchParams.get('folder') ?? '').slice(0, 300);
         const tmpFile = path.join(projectDir(id), 'tmp', `${crypto.randomBytes(6).toString('hex')}${path.extname(name).toLowerCase()}`);
         let received = 0;
         const tooBig = await new Promise((resolve, reject) => {
@@ -274,7 +322,7 @@ const server = http.createServer(async (req, res) => {
           return send(res, 413, { error: 'file too large' });
         }
         try {
-          const converted = await convertUpload({ projectId: id, tmpFile, name, modified });
+          const converted = await convertUpload({ projectId: id, tmpFile, name, modified, folder });
           if (!converted) return send(res, 200, { skipped: true });
           const item = await withLock(id, async () => {
             const project = await readProject(id);
@@ -326,6 +374,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && parts[0] === 't' && parts[1] && validId(parts[1])) {
       return serveFile({ res, root: path.join(projectDir(parts[1]), 'site'), rel: parts.slice(2).join('/') });
     }
+    if (req.method === 'GET' && parts[0] === 'preview') return servePreview({ res, parts });
     if (req.method === 'GET') {
       return serveFile({ res, root: path.join(HERE, 'app'), rel: url.pathname === '/' ? 'index.html' : url.pathname.slice(1) });
     }
