@@ -80,7 +80,7 @@
 
   <div class="drop" id="drop">
     <strong>Drop photos and videos here</strong>
-    or click to choose files, or <button type="button" class="link" id="chooseFolder">choose a whole folder</button>
+    or choose <button type="button" class="link" id="chooseFiles">files</button> or <button type="button" class="link" id="chooseFolder">a folder</button>
   </div>
   <input type="file" id="files" accept="image/*,video/*,.heic,.heif,.mov" multiple />
   <input type="file" id="folder" webkitdirectory />
@@ -317,6 +317,10 @@
     const picked = visible([...e.target.files]);
     e.target.value = '';
     uploadAll(picked);
+  });
+  $('chooseFiles').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('files').click();
   });
   $('chooseFolder').addEventListener('click', (e) => {
     e.stopPropagation();
