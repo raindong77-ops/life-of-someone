@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Mom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  :root { --bg: #fff; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); font-family: 'Geist', system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 36px); user-select: none; -webkit-user-select: none; }
+
+  .media { position: relative; width: min(520px, 86vw); height: min(58vh, 640px); }
+  .media .item { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 900ms cubic-bezier(.4,0,.2,1); }
+  .media .item.on { opacity: 1; }
+  .media .item img, .media .item video { max-width: 100%; max-height: 100%; display: block; border-radius: 20px; background: #f4f4f5; }
+
+  .timeline { width: min(680px, 94vw); height: 130px; touch-action: none; cursor: grab; }
+  .timeline.dragging { cursor: grabbing; }
+  canvas { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+  <div class="media" id="media"></div>
+  <div class="timeline" id="timeline"><canvas id="tl"></canvas></div>
+
+<script src="data.js"></script>
+<script>
+  const items = window.TIMELINE.items;
+  document.title = window.TIMELINE.title;
+
+  // The timeline adapts to how much time the photos cover: whole years for a long stretch, months for a
+  // year or so, single days for a short span. Units with no photos are left out and the rest share the
+  // strip equally, so a weekend away is spread out as evenly as a whole life.
+  const DAY_MS = 86400000;
+  const parseDay = (date) => Date.parse(date + 'T12:00:00Z');
+  const times = items.map((it) => parseDay(it.date));
+  const spanDays = (Math.max(...times) - Math.min(...times)) / DAY_MS;
+  const UNIT = spanDays > 548 ? 'year' : spanDays > 62 ? 'month' : 'day';
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  const unitKey = (date) => (UNIT === 'year' ? date.slice(0, 4) : UNIT === 'month' ? date.slice(0, 7) : date);
+  const unitLabel = (key) => {
+    if (UNIT === 'year') return key;
+    const month = MONTHS[Number(key.slice(5, 7)) - 1];
+    return UNIT === 'month' ? `${month} ${key.slice(0, 4)}` : `${month} ${Number(key.slice(8, 10))}`;
+  };
+  const unitFraction = (date) => {
+    if (UNIT === 'day') return 0;
+    const d = new Date(parseDay(date));
+    const y = d.getUTCFullYear(), m = d.getUTCMonth();
+    const start = UNIT === 'year' ? Date.UTC(y, 0, 1) : Date.UTC(y, m, 1);
+    const end = UNIT === 'year' ? Date.UTC(y + 1, 0, 1) : Date.UTC(y, m + 1, 1);
+    return (d.getTime() - start) / (end - start);
+  };
+
+  const unitKeys = [...new Set(items.map((it) => unitKey(it.date)))].sort();
+  const stops = items.map((it) => (unitKeys.indexOf(unitKey(it.date)) + unitFraction(it.date)) / unitKeys.length);
+
+  if (UNIT === 'day') {
+    // photos from the same day share one slot, so fan them out evenly inside it
+    const perDay = new Map();
+    items.forEach((it) => perDay.set(it.date, (perDay.get(it.date) ?? 0) + 1));
+    const seen = new Map();
+    items.forEach((it, i) => {
+      const rank = seen.get(it.date) ?? 0;
+      seen.set(it.date, rank + 1);
+      stops[i] = (unitKeys.indexOf(it.date) + (rank + 0.5) / perDay.get(it.date)) / unitKeys.length;
+    });
+  }
+
+  // items sharing a date are nudged apart so each one is reachable
+  const MIN_STEP = 0.008;
+  for (let i = 1; i < stops.length; i++) stops[i] = Math.max(stops[i], stops[i - 1] + MIN_STEP);
+
+  const labels = unitKeys.map((key, i) => ({ text: unitLabel(key), u: i / unitKeys.length }));
+  const MIN_LABEL_GAP = { year: 52, month: 68, day: 52 }[UNIT];
+
+  const TICK_GAP = 10.1;
+  const SIGMA = 140;
+  const MIN_H = 7, MAX_H = 66;
+  const TICK_W = 1.5, ACTIVE_W = 2.25;
+  const PAD = 30;
+  const BASE_Y = 80;
+
+  const mediaEl = document.getElementById('media');
+  const els = items.map((it, i) => {
+    const d = document.createElement('div');
+    d.className = 'item';
+    if (it.video) {
+      const v = document.createElement('video');
+      v.src = it.video;
+      if (it.poster) v.poster = it.poster;
+      v.muted = true; v.loop = true; v.playsInline = true; v.preload = i < 3 ? 'auto' : 'metadata';
+      d.appendChild(v);
+    } else {
+      const m = document.createElement('img');
+      m.src = it.src;
+      m.decoding = 'async';
+      d.appendChild(m);
+    }
+    mediaEl.appendChild(d);
+    return d;
+  });
+
+  const box = document.getElementById('timeline');
+  const canvas = document.getElementById('tl');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, dpr = 1, x0 = 0, x1 = 0, tickCount = 0;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = canvas.getBoundingClientRect();
+    W = r.width; H = r.height;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x0 = PAD; x1 = W - PAD;
+    tickCount = Math.round((x1 - x0) / TICK_GAP) + 1;  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // focus is a 0..1 position along the timeline; the ticks stay put and the hump follows it
+  let focus = 0, target = 0, dragging = false, active = -1;
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const toUnit = (clientX) => clamp01((clientX - box.getBoundingClientRect().left - x0) / (x1 - x0));
+
+  box.addEventListener('pointermove', (e) => { target = toUnit(e.clientX); });
+  box.addEventListener('pointerdown', (e) => {
+    dragging = true; box.classList.add('dragging');
+    box.setPointerCapture(e.pointerId);
+    target = toUnit(e.clientX);
+  });
+  const endDrag = (e) => {
+    if (!dragging) return;
+    dragging = false; box.classList.remove('dragging');
+    if (e.pointerType !== 'mouse') return;
+    const r = box.getBoundingClientRect();
+    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (!inside) target = 0;
+  };
+  box.addEventListener('pointerup', endDrag);
+  box.addEventListener('pointercancel', endDrag);
+  box.addEventListener('pointerleave', (e) => { if (!dragging && e.pointerType === 'mouse') target = 0; });
+
+  window.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    target = clamp01(target + d / (x1 - x0) * 0.8);
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    const here = stops.reduce((best, s, i) => (Math.abs(s - target) < Math.abs(stops[best] - target) ? i : best), 0);
+    if (e.key === 'ArrowRight') target = stops[Math.min(here + 1, stops.length - 1)];
+    if (e.key === 'ArrowLeft') target = stops[Math.max(here - 1, 0)];
+  });
+
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mix = (c0, c1, t) => Math.round(lerp(c0, c1, t));
+
+  function nearestStop(u) {
+    let best = 0;
+    for (let i = 1; i < stops.length; i++) if (Math.abs(stops[i] - u) < Math.abs(stops[best] - u)) best = i;
+    return best;
+  }
+
+  // a photo only takes over once the focus has rested near it, so scrubbing doesn't flicker between neighbours
+  const SETTLE_MS = 90;
+  let pending = -1, pendingSince = 0;
+
+  let prev = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - prev) / 1000, 0.05); prev = now;
+    focus += (target - focus) * (1 - Math.exp(-dt * 12));
+
+    const candidate = nearestStop(focus);
+    const clearlyCloser = active < 0 || Math.abs(stops[candidate] - focus) < Math.abs(stops[active] - focus) - 0.004;
+    if (candidate === active || !clearlyCloser) pendingSince = 0;
+    else if (candidate !== pending) { pending = candidate; pendingSince = now; }
+    const idx = active < 0 || (pendingSince && now - pendingSince > SETTLE_MS) ? candidate : active;
+    if (idx !== active) {
+      pendingSince = 0;
+      active = idx;
+      els.forEach((el, i) => {
+        el.classList.toggle('on', i === idx);
+        const v = el.querySelector('video');
+        if (!v) return;
+        if (i === idx) { v.currentTime = 0; v.play().catch(() => {}); } else v.pause();
+      });
+    }
+
+    ctx.clearRect(0, 0, W, H);
+    const fx = x0 + focus * (x1 - x0);
+
+    for (let i = 0; i < tickCount; i++) {
+      const x = x0 + (i / (tickCount - 1)) * (x1 - x0);
+      const d = x - fx;
+      const bell = Math.exp(-(d * d) / (2 * SIGMA * SIGMA));
+      const h = lerp(MIN_H, MAX_H, bell);
+      const g = mix(240, 190, bell);
+      ctx.fillStyle = `rgb(${g},${g},${g})`;
+      ctx.beginPath();
+      ctx.roundRect(x - TICK_W / 2, BASE_Y - h, TICK_W, h, TICK_W / 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#111';
+    ctx.beginPath();
+    ctx.roundRect(fx - ACTIVE_W / 2, BASE_Y - MAX_H, ACTIVE_W, MAX_H, ACTIVE_W / 2);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const slotPx = (x1 - x0) / unitKeys.length;
+    const every = Math.max(1, Math.ceil(MIN_LABEL_GAP / slotPx));
+    const shown = labels.filter((_, i) => i % every === 0);
+    let on = shown[0];
+    for (const label of shown) if (label.u <= focus) on = label;
+    for (const label of shown) {
+      const isOn = label === on;
+      ctx.font = `${isOn ? 600 : 400} 12px Geist, system-ui, sans-serif`;
+      ctx.fillStyle = isOn ? '#111' : '#8c8c8c';
+      ctx.fillText(label.text, x0 + label.u * (x1 - x0), BASE_Y + 34);
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Life of someone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root { --ink: #111; --muted: #71717a; --line: #e4e4e7; --soft: #fafafa; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: 'Geist', system-ui, sans-serif; color: var(--ink); background: #fff; }
+  main { width: min(640px, 92vw); margin: 0 auto; padding: 72px 0 120px; }
+  h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+  .sub { margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+  label.field { display: block; margin-top: 36px; font-size: 13px; font-weight: 500; }
+  input[type=text] { width: 100%; margin-top: 8px; padding: 12px 14px; font: inherit; font-size: 15px; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; background: #fff; outline: none; }
+  input[type=text]:focus { border-color: #a1a1aa; }
+  .drop { margin-top: 24px; padding: 48px 20px; border: 1px dashed #d4d4d8; border-radius: 16px; text-align: center; color: var(--muted); font-size: 15px; background: var(--soft); transition: background 150ms, border-color 150ms; cursor: pointer; }
+  .drop.over { background: #f4f4f5; border-color: #a1a1aa; }
+  .drop strong { display: block; color: var(--ink); font-weight: 500; margin-bottom: 4px; }
+  .progress { margin-top: 20px; font-size: 13px; color: var(--muted); }
+  .bar { height: 3px; margin-top: 8px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--ink); border-radius: 3px; transition: width 200ms; }
+  .list { margin-top: 32px; border-top: 1px solid var(--line); }
+  .row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .thumb { flex: none; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: #f4f4f5; }
+  .meta { flex: 1; min-width: 0; }
+  .name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { margin-top: 3px; font-size: 12px; color: var(--muted); }
+  .tag.check { color: var(--ink); font-weight: 500; }
+  .date { flex: none; width: 128px; }
+  .date input { margin-top: 0; padding: 9px 10px; font-size: 14px; border-radius: 10px; }
+  .date input.bad { border-color: #a1a1aa; text-decoration: underline wavy #a1a1aa; }
+  .x { flex: none; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 18px; cursor: pointer; }
+  .x:hover { background: #f4f4f5; color: var(--ink); }
+  .actions { display: flex; align-items: center; gap: 12px; margin-top: 28px; }
+  button.primary { padding: 12px 22px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+  button.primary:disabled { background: #d4d4d8; cursor: default; }
+  button.ghost { padding: 12px 18px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
+  .result { margin-top: 28px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--soft); font-size: 14px; }
+  .result a { color: var(--ink); font-weight: 500; }
+  .result code { display: block; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+  .note { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  button.link { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }
+  [hidden] { display: none !important; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Make a life timeline</h1>
+  <p class="sub">Upload photos and clips of someone you love. We read the dates and lay them out on a timeline you can scrub through.</p>
+
+  <label class="field" for="title">Whose life is this?</label>
+  <input type="text" id="title" placeholder="Mom" maxlength="80" autocomplete="off" />
+
+  <div class="drop" id="drop">
+    <strong>Drop photos and videos here</strong>
+    or click to choose files, or <button type="button" class="link" id="chooseFolder">choose a whole folder</button>
+  </div>
+  <input type="file" id="files" accept="image/*,video/*,.heic,.heif,.mov" multiple />
+  <input type="file" id="folder" webkitdirectory />
+
+  <div class="progress" id="progress" hidden>
+    <span id="progressText"></span>
+    <div class="bar"><i id="progressBar"></i></div>
+  </div>
+
+  <p class="note" id="failed" hidden></p>
+
+  <div id="review" hidden>
+    <div class="list" id="list"></div>
+    <p class="note" id="reviewNote"></p>
+    <div class="actions">
+      <button class="primary" id="build" disabled>Build timeline</button>
+    </div>
+  </div>
+
+  <div class="result" id="result" hidden>
+    <a id="open" target="_blank" rel="noopener">Open your timeline</a>
+    <code id="link"></code>
+    <p class="note">This link only works on this laptop for now. Sharing it with other people needs the timeline to be hosted online.</p>
+    <p class="note">Keep this page's address too: it is your private link for coming back to edit. Anyone who has it can change the timeline.</p>
+    <div class="actions"><button class="ghost" id="copy">Copy link</button></div>
+  </div>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const state = { id: null, key: null, items: [], uploading: 0, total: 0, done: 0, failed: [] };
+
+  const CONFIDENCE = {
+    camera: { text: 'Date from the camera', check: false },
+    filename: { text: 'Date from the file name', check: false },
+    file: { text: 'Check this date, it is when the file was saved', check: true },
+    none: { text: 'No date found, add one', check: true },
+    you: { text: 'Date set by you', check: false },
+  };
+
+  // accepts 2003, 2003-06 or 2003-06-15; a bare year lands mid-year
+  function parseDate(text) {
+    const value = text.trim();
+    let match = value.match(/^(\d{4})$/);
+    if (match) return { date: `${match[1]}-06-15`, precision: 'year' };
+    match = value.match(/^(\d{4})-(\d{2})$/);
+    if (match) return { date: `${match[1]}-${match[2]}-15`, precision: 'day' };
+    match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return null;
+    const probe = new Date(`${value}T12:00:00Z`);
+    if (Number.isNaN(probe.getTime()) || probe.toISOString().slice(0, 10) !== value) return null;
+    return { date: value, precision: 'day' };
+  }
+
+  async function ensureProject() {
+    if (state.id) return state.id;
+    const res = await fetch('/api/projects', { method: 'POST' });
+    if (!res.ok) throw new Error('could not start a timeline');
+    const { id, key } = await res.json();
+    state.id = id;
+    state.key = key;
+    // the address now carries the private owner key, so keeping this page's link is how you come back and edit
+    history.replaceState(null, '', `#${id}.${key}`);
+    return id;
+  }
+
+  const api = (path, options = {}) => fetch(path, { ...options, headers: { ...options.headers, 'x-owner-key': state.key ?? '' } });
+  const thumbFor = (item) => `/m/${state.id}/${item.still ?? ''}?key=${state.key}`;
+
+  function render() {
+    const needsCheck = (it) => CONFIDENCE[it.confidence]?.check && !it.dirty;
+    const sorted = [...state.items].sort((a, b) => Number(needsCheck(b)) - Number(needsCheck(a)) || a.date.localeCompare(b.date));
+    $('list').replaceChildren(...sorted.map((item) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const thumb = document.createElement(item.still ? 'img' : 'div');
+      thumb.className = 'thumb';
+      if (item.still) thumb.src = thumbFor(item);
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = item.kind === 'live' ? `${item.name} (clip)` : item.kind === 'video' ? `${item.name} (video)` : item.name;
+      const info = CONFIDENCE[item.dirty ? 'you' : item.confidence] ?? CONFIDENCE.none;
+      const tag = document.createElement('div');
+      tag.className = `tag${info.check ? ' check' : ''}`;
+      tag.textContent = info.text;
+      meta.append(name, tag);
+
+      const dateBox = document.createElement('div');
+      dateBox.className = 'date';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = item.precision === 'year' ? item.date.slice(0, 4) : item.date;
+      input.setAttribute('aria-label', `Date for ${item.name}`);
+      input.addEventListener('input', () => input.classList.toggle('bad', !parseDate(input.value)));
+      input.addEventListener('change', () => {
+        const parsed = parseDate(input.value);
+        if (!parsed) return;
+        item.date = parsed.date;
+        item.precision = parsed.precision;
+        item.dirty = true;
+        render();
+      });
+      dateBox.append(input);
+
+      const remove = document.createElement('button');
+      remove.className = 'x';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', `Remove ${item.name}`);
+      remove.addEventListener('click', () => {
+        state.items = state.items.filter((it) => it.id !== item.id);
+        render();
+      });
+
+      row.append(thumb, meta, dateBox, remove);
+      return row;
+    }));
+
+    const checks = state.items.filter(needsCheck).length;
+    $('review').hidden = state.items.length === 0;
+    $('reviewNote').textContent = checks
+      ? `${checks} ${checks === 1 ? 'photo has' : 'photos have'} a date we are not sure about. They are listed first. For old prints, a year is enough.`
+      : 'All dates look good. Fix any that are off, or build the timeline.';
+    $('build').disabled = state.uploading > 0 || state.items.length === 0;
+  }
+
+  function updateProgress() {
+    $('progress').hidden = state.total === 0 || state.done === state.total;
+    $('progressText').textContent = `Uploading ${state.done} of ${state.total}`;
+    $('progressBar').style.width = `${state.total ? (state.done / state.total) * 100 : 0}%`;
+    $('failed').hidden = state.failed.length === 0;
+    $('failed').textContent = state.failed.length
+      ? `${state.failed.length} ${state.failed.length === 1 ? 'file' : 'files'} could not be added: ${state.failed.join(', ')}. Only photos and videos work, up to 600 MB each.`
+      : '';
+  }
+
+  async function uploadAll(files) {
+    const id = await ensureProject();
+    const queue = [...files];
+    state.total += queue.length;
+    state.uploading += queue.length;
+    updateProgress();
+    render();
+
+    const worker = async () => {
+      for (let file = queue.shift(); file; file = queue.shift()) {
+        try {
+          const query = new URLSearchParams({ name: file.name, modified: String(file.lastModified) });
+          const res = await api(`/api/projects/${id}/upload?${query}`, { method: 'POST', body: file });
+          const body = await res.json();
+          if (body.item) {
+            const existing = state.items.find((it) => it.id === body.item.id);
+            if (existing) Object.assign(existing, body.item);
+            else state.items.push(body.item);
+          } else {
+            state.failed.push(file.name);
+          }
+        } catch (err) {
+          console.error('upload failed', file.name, err);
+          state.failed.push(file.name);
+        } finally {
+          state.done += 1;
+          state.uploading -= 1;
+          updateProgress();
+          render();
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+  }
+
+  async function build() {
+    $('build').disabled = true;
+    const items = state.items.map((it) => (it.dirty ? { id: it.id, date: it.date, precision: it.precision } : { id: it.id }));
+    const saved = await api(`/api/projects/${state.id}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: $('title').value, items }),
+    });
+    if (!saved.ok) { $('build').disabled = false; return; }
+    const res = await api(`/api/projects/${state.id}/publish`, { method: 'POST' });
+    const body = await res.json();
+    $('build').disabled = false;
+    if (!res.ok) return;
+    const absolute = new URL(body.url, location.origin).href;
+    $('open').href = absolute;
+    $('link').textContent = absolute;
+    $('result').hidden = false;
+    $('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  const drop = $('drop');
+  drop.addEventListener('click', () => $('files').click());
+  $('files').addEventListener('change', (e) => {
+    // copy first: clearing the input empties the live FileList
+    const picked = [...e.target.files];
+    e.target.value = '';
+    uploadAll(picked);
+  });
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  // dropped folders arrive as directory entries, so walk them to find the files inside
+  async function filesFromEntry(entry) {
+    if (entry.isFile) return [await new Promise((resolve, reject) => entry.file(resolve, reject))];
+    const reader = entry.createReader();
+    const children = [];
+    for (let batch = await readBatch(reader); batch.length; batch = await readBatch(reader)) children.push(...batch);
+    return (await Promise.all(children.map(filesFromEntry))).flat();
+  }
+  const readBatch = (reader) => new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+
+  const visible = (files) => files.filter((file) => !file.name.startsWith('.'));
+
+  drop.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    drop.classList.remove('over');
+    // entries must be read synchronously, before the first await
+    const entries = [...e.dataTransfer.items].map((item) => item.webkitGetAsEntry()).filter(Boolean);
+    const loose = [...e.dataTransfer.files];
+    const files = entries.length ? (await Promise.all(entries.map(filesFromEntry))).flat() : loose;
+    uploadAll(visible(files));
+  });
+  $('folder').addEventListener('change', (e) => {
+    const picked = visible([...e.target.files]);
+    e.target.value = '';
+    uploadAll(picked);
+  });
+  $('chooseFolder').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('folder').click();
+  });
+  $('build').addEventListener('click', build);
+  $('copy').addEventListener('click', async () => {
+    await navigator.clipboard.writeText($('link').textContent);
+    $('copy').textContent = 'Copied';
+    setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1500);
+  });
+
+  async function resume() {
+    const match = location.hash.slice(1).match(/^([a-f0-9]{12,32})\.([a-f0-9]{48})$/);
+    if (!match) return;
+    state.key = match[2];
+    const res = await api(`/api/projects/${match[1]}`);
+    if (!res.ok) { state.key = null; return; }
+    const project = await res.json();
+    state.id = match[1];
+    state.items = project.items;
+    $('title').value = project.title === 'Untitled' ? '' : project.title;
+    render();
+  }
+  resume();
+</script>
+</body>
+</html>
