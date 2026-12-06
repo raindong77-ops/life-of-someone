@@ -19,17 +19,21 @@
   }
   * { box-sizing: border-box; margin: 0; }
   body { font-family: 'Geist', system-ui, sans-serif; color: var(--ink); background: var(--paper); }
-  main { width: min(560px, 90vw); margin: 0 auto; padding: 96px 0 140px; }
+  main { width: min(720px, 90vw); margin: 0 auto; padding: 96px 0 140px; }
 
   h1 { font-family: var(--display); font-weight: 600; font-size: clamp(32px, 6vw, 40px); line-height: 1.1; letter-spacing: -0.03em; }
   .sub { margin-top: 14px; font-size: 17px; line-height: 1.55; color: var(--muted); }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .row2 { display: grid; grid-template-columns: 180px 1fr; gap: 32px; margin-top: 48px; }
+  .row2 + .row2 { margin-top: 40px; }
+  .label { padding-top: 12px; font-size: 14px; font-weight: 500; }
+  .hint { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--muted); }
+  @media (max-width: 640px) { .row2 { grid-template-columns: 1fr; gap: 8px; } .label { padding-top: 0; } }
 
-  input[type=text] { width: 100%; margin-top: 56px; padding: 10px 0; font: 500 22px var(--display); letter-spacing: -0.01em; color: var(--ink); border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: transparent; outline: none; transition: border-color 150ms; }
+  input[type=text] { width: 100%; margin-top: 0; padding: 10px 0; font: 500 22px var(--display); letter-spacing: -0.01em; color: var(--ink); border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: transparent; outline: none; transition: border-color 150ms; }
   input[type=text]::placeholder { color: #c3bcad; }
   input[type=text]:focus { border-bottom-color: var(--ink); }
 
-  .drop { margin-top: 40px; padding: 44px 20px; border: 1px dashed #cfc7b6; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; cursor: pointer; transition: border-color 150ms, background 150ms; }
+  .drop { margin-top: 0; padding: 44px 20px; border: 1px dashed #cfc7b6; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; cursor: pointer; transition: border-color 150ms, background 150ms; }
   .drop.over { border-color: var(--ink); background: rgba(28, 25, 21, 0.03); }
   .drop strong { display: block; margin-bottom: 4px; font: 500 17px var(--display); color: var(--ink); }
 
@@ -75,22 +79,29 @@
   <h1>Make a life timeline</h1>
   <p class="sub">Upload photos and clips of someone you love. We read the dates and lay them out on a timeline you can scrub through.</p>
 
-  <label class="sr" for="title">Who is this for?</label>
-  <input type="text" id="title" placeholder="Who is this for?" maxlength="80" autocomplete="off" />
-
-  <div class="drop" id="drop">
-    <strong>Drop photos and videos here</strong>
-    or choose <button type="button" class="link" id="chooseFiles">files</button> or <button type="button" class="link" id="chooseFolder">a folder</button>
-  </div>
-  <input type="file" id="files" accept="image/*,video/*,.heic,.heif,.mov" multiple />
-  <input type="file" id="folder" webkitdirectory />
-
-  <div class="progress" id="progress" hidden>
-    <span id="progressText"></span>
-    <div class="bar"><i id="progressBar"></i></div>
+  <div class="row2">
+    <label class="label" for="title">Who is this for<span class="hint">Their name becomes the title.</span></label>
+    <input type="text" id="title" placeholder="Mom" maxlength="80" autocomplete="off" />
   </div>
 
-  <p class="note" id="failed" hidden></p>
+  <div class="row2">
+    <div class="label">Add photos<span class="hint">Photos, short clips, or a whole folder of them.</span></div>
+    <div>
+      <div class="drop" id="drop">
+        <strong>Drop photos and videos here</strong>
+        or choose <button type="button" class="link" id="chooseFiles">files</button> or <button type="button" class="link" id="chooseFolder">a folder</button>
+      </div>
+      <input type="file" id="files" accept="image/*,video/*,.heic,.heif,.mov" multiple />
+      <input type="file" id="folder" webkitdirectory />
+
+      <div class="progress" id="progress" hidden>
+        <span id="progressText"></span>
+        <div class="bar"><i id="progressBar"></i></div>
+      </div>
+
+      <p class="note" id="failed" hidden></p>
+    </div>
+  </div>
 
   <div id="review" hidden>
     <div class="list" id="list"></div>
