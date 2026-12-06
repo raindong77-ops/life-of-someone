@@ -30,7 +30,8 @@
   input[type=text]:focus { border-bottom-color: var(--ink); }
 
   .drop { margin-top: 40px; padding: 44px 20px; border: 1px dashed #cfc7b6; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; cursor: pointer; transition: border-color 150ms, background 150ms; }
-  .drop.over { border-color: var(--ink); background: rgba(28, 25, 21, 0.03); }
+  .drop:hover, .drop.over { border-color: var(--ink); background: rgba(28, 25, 21, 0.03); }
+  .drop:hover strong, .drop.over strong { color: var(--ink); }
   .drop strong { display: block; margin-bottom: 4px; font: 500 17px var(--display); color: var(--ink); }
 
   .progress { margin-top: 24px; font: 400 12px var(--mono); color: var(--muted); }
