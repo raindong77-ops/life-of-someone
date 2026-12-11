@@ -46,14 +46,14 @@
   .tag { margin-top: 3px; font: 400 12px var(--mono); color: var(--muted); }
   .tag.check { color: var(--accent); }
   .date { flex: none; width: 172px; }
-  .datebtn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid var(--hair); background: rgba(255, 255, 255, 0.4); color: var(--ink); font: 400 14px var(--display); font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; transition: border-color 150ms, background 150ms; }
-  .datebtn:hover, .datebtn[aria-expanded=true] { border-color: var(--ink); background: rgba(255, 255, 255, 0.7); }
+  .datebtn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid var(--hair); background: rgba(251, 248, 241, 0.5); color: var(--ink); font: 400 14px var(--display); font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; transition: border-color 150ms, background 150ms; }
+  .datebtn:hover, .datebtn[aria-expanded=true] { border-color: #bdb19a; background: #fbf8f1; }
   .datebtn svg { flex: none; width: 15px; height: 15px; color: var(--muted); }
-  .datebtn:hover svg, .datebtn[aria-expanded=true] svg { color: var(--ink); }
+  .datebtn:hover svg, .datebtn[aria-expanded=true] svg { color: #5f574a; }
   .datebtn:focus-visible, .cal button:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
 
   .cal-backdrop { position: fixed; inset: 0; z-index: 49; background: rgba(28, 25, 21, 0.3); }
-  .cal { position: absolute; z-index: 50; width: 300px; padding: 16px; background: #fbf8f1; border: 1px solid var(--ink); box-shadow: 0 14px 36px rgba(40, 30, 15, 0.16); font-family: var(--display); color: var(--ink); }
+  .cal { position: absolute; z-index: 50; width: 300px; padding: 16px; background: #fbf8f1; border: 1px solid #cfc4ad; box-shadow: 0 14px 36px rgba(40, 30, 15, 0.12); font-family: var(--display); color: var(--ink); }
   .cal button { font-family: inherit; color: inherit; }
   .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
   .cal-title { display: flex; align-items: center; gap: 6px; margin-left: -8px; padding: 6px 8px; border: 0; background: none; font-size: 15px; font-weight: 600; cursor: pointer; }
