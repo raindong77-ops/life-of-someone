@@ -45,15 +45,37 @@
   .name { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tag { margin-top: 3px; font: 400 12px var(--mono); color: var(--muted); }
   .tag.check { color: var(--accent); }
-  .date { flex: none; width: 150px; }
-  .date input { margin-top: 0; padding: 5px 0; font: 400 14px var(--mono); font-variant-numeric: tabular-nums; border-bottom-color: transparent; }
-  .date input:hover, .date input:focus { border-bottom-color: var(--ink); }
-  .date input.bad { border-bottom-color: var(--accent); }
-  .date input[type=date] { width: 100%; min-height: 30px; padding: 5px 0; font-family: inherit; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; outline: none; }
-  .date input[type=date]:hover, .date input[type=date]:focus { border-bottom-color: var(--ink); }
-  .date input[type=date]::-webkit-calendar-picker-indicator { opacity: 0.4; cursor: pointer; }
-  .date input[type=date]:hover::-webkit-calendar-picker-indicator { opacity: 0.8; }
-  button.link.small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+  .date { flex: none; width: 172px; }
+  .datebtn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid var(--hair); background: rgba(255, 255, 255, 0.4); color: var(--ink); font: 400 14px var(--display); font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; transition: border-color 150ms, background 150ms; }
+  .datebtn:hover, .datebtn[aria-expanded=true] { border-color: var(--ink); background: rgba(255, 255, 255, 0.7); }
+  .datebtn svg { flex: none; width: 15px; height: 15px; color: var(--muted); }
+  .datebtn:hover svg, .datebtn[aria-expanded=true] svg { color: var(--ink); }
+  .datebtn:focus-visible, .cal button:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+
+  .cal-backdrop { position: fixed; inset: 0; z-index: 49; background: rgba(28, 25, 21, 0.3); }
+  .cal { position: absolute; z-index: 50; width: 300px; padding: 16px; background: #fbf8f1; border: 1px solid var(--ink); box-shadow: 0 14px 36px rgba(40, 30, 15, 0.16); font-family: var(--display); color: var(--ink); }
+  .cal button { font-family: inherit; color: inherit; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .cal-title { display: flex; align-items: center; gap: 6px; margin-left: -8px; padding: 6px 8px; border: 0; background: none; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .cal-title:hover { background: var(--soft, #ebe4d4); }
+  .cal-title svg { width: 10px; height: 10px; }
+  .cal-nav { display: flex; gap: 2px; }
+  .cal-nav button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; background: none; cursor: pointer; }
+  .cal-nav button:hover:not(:disabled) { background: #ebe4d4; }
+  .cal-nav button:disabled { color: #cfc8b8; cursor: default; }
+  .cal-nav svg { width: 14px; height: 14px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal-dow { padding: 8px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted); }
+  .cal-day, .cal-year { height: 34px; border: 0; border-radius: 2px; background: none; font-size: 14px; cursor: pointer; }
+  .cal-day:hover:not(:disabled), .cal-year:hover { background: #ebe4d4; }
+  .cal-day.today, .cal-year.today { box-shadow: inset 0 0 0 1px #cfc7b6; }
+  .cal-day.sel, .cal-year.sel { background: var(--ink); color: var(--paper); font-weight: 500; }
+  .cal-day:disabled { color: #cfc8b8; cursor: default; }
+  .cal-years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; max-height: 252px; overflow-y: auto; padding-right: 2px; }
+  .cal-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); font-size: 13px; }
+  .cal-foot button { padding: 4px 0; border: 0; background: none; text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: 3px; cursor: pointer; }
+  .cal-foot button:hover { text-decoration-color: var(--ink); }
+  .cal-foot .muted { color: var(--muted); }
   .x { flex: none; width: 24px; height: 24px; border: 0; background: transparent; color: #b5ad9d; font: inherit; font-size: 18px; cursor: pointer; }
   .x:hover { color: var(--ink); }
 
@@ -82,9 +104,15 @@
     .row { display: grid; grid-template-columns: 44px 1fr 32px; grid-template-areas: "thumb meta x" "thumb date x"; column-gap: 12px; row-gap: 6px; align-items: center; }
     .thumb { grid-area: thumb; align-self: start; width: 44px; height: 44px; }
     .meta { grid-area: meta; }
-    .date { grid-area: date; width: 140px; }
+    .date { grid-area: date; width: 200px; }
     .x { grid-area: x; }
     .actions button { flex: 1; }
+  }
+  @media (max-width: 520px) {
+    .cal { position: fixed; left: 0; right: 0; bottom: 0; width: auto; padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--ink); }
+    .cal-day, .cal-year { height: 44px; font-size: 16px; }
+    .cal-years { max-height: 300px; }
+    .cal-foot { font-size: 15px; }
   }
   @media (pointer: coarse) {
     .x { width: 40px; height: 40px; margin: -8px; }
@@ -144,17 +172,180 @@
     you: { text: 'Date set by you', check: false },
   };
 
-  const TODAY = new Date().toISOString().slice(0, 10);
-  const validYear = (text) => /^\d{4}$/.test(text) && Number(text) >= 1880 && Number(text) <= Number(TODAY.slice(0, 4)) + 1;
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const toYmd = ({ year, month, day }) => `${year}-${pad2(month + 1)}-${pad2(day)}`;
+  const NOW = new Date();
+  const TODAY = toYmd({ year: NOW.getFullYear(), month: NOW.getMonth(), day: NOW.getDate() });
+  const FIRST_YEAR = 1880;
 
-  /** Opens the calendar when the field itself is clicked, not just its small icon. */
-  function openPicker(input) {
-    if (typeof input.showPicker !== 'function') return;
-    try {
-      input.showPicker();
-    } catch (err) {
-      console.warn('calendar could not open', err);
+  const ICON_CALENDAR = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>';
+  const ICON_CARET = '<svg viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><path d="M1 3l4 4 4-4z"/></svg>';
+  const ICON_PREV = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 2L4 7l5 5"/></svg>';
+  const ICON_NEXT = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 2l5 5-5 5"/></svg>';
+
+  const formatDate = (item) => (item.precision === 'year'
+    ? item.date.slice(0, 4)
+    : new Date(`${item.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
+
+  function make({ tag, className, text, html }) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    if (html !== undefined) node.innerHTML = html;
+    return node;
+  }
+
+  let openCal = null;
+
+  function closeCalendar() {
+    if (!openCal) return;
+    const { root, backdrop, anchor, onKey, onOutside } = openCal;
+    root.remove();
+    backdrop.remove();
+    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('pointerdown', onOutside, true);
+    anchor.setAttribute('aria-expanded', 'false');
+    anchor.focus();
+    openCal = null;
+  }
+
+  /** A calendar that matches the page, with a year list for jumping far back and a year-only option for old prints. */
+  function openCalendar({ item, anchor }) {
+    closeCalendar();
+    const startOn = item.date <= TODAY ? item.date : TODAY;
+    const view = { mode: item.precision === 'year' ? 'year' : 'day', screen: item.precision === 'year' ? 'years' : 'days', year: Number(startOn.slice(0, 4)), month: Number(startOn.slice(5, 7)) - 1 };
+
+    const root = make({ tag: 'div', className: 'cal' });
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-label', 'Choose a date');
+    const backdrop = make({ tag: 'div', className: 'cal-backdrop' });
+    backdrop.hidden = true;
+
+    const commit = ({ date, precision }) => {
+      item.date = date;
+      item.precision = precision;
+      item.dirty = true;
+      closeCalendar();
+      render();
+    };
+
+    const atCurrentMonth = () => view.year === NOW.getFullYear() && view.month === NOW.getMonth();
+    const step = (delta) => {
+      const moved = new Date(view.year, view.month + delta, 1);
+      view.year = moved.getFullYear();
+      view.month = moved.getMonth();
+      draw();
+    };
+
+    function drawDays() {
+      const grid = make({ tag: 'div', className: 'cal-grid' });
+      ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach((d) => grid.append(make({ tag: 'div', className: 'cal-dow', text: d })));
+      const lead = new Date(view.year, view.month, 1).getDay();
+      for (let i = 0; i < lead; i++) grid.append(make({ tag: 'div' }));
+      const count = new Date(view.year, view.month + 1, 0).getDate();
+      for (let day = 1; day <= count; day++) {
+        const ymd = toYmd({ year: view.year, month: view.month, day });
+        const button = make({ tag: 'button', className: 'cal-day', text: String(day) });
+        button.type = 'button';
+        button.disabled = ymd > TODAY;
+        if (ymd === TODAY) button.classList.add('today');
+        if (item.precision === 'day' && ymd === item.date) button.classList.add('sel');
+        button.setAttribute('aria-label', new Date(`${ymd}T12:00:00`).toLocaleDateString('en-US', { dateStyle: 'full' }));
+        button.addEventListener('click', () => commit({ date: ymd, precision: 'day' }));
+        grid.append(button);
+      }
+      return grid;
     }
+
+    function drawYears() {
+      const list = make({ tag: 'div', className: 'cal-years' });
+      for (let year = NOW.getFullYear(); year >= FIRST_YEAR; year--) {
+        const button = make({ tag: 'button', className: 'cal-year', text: String(year) });
+        button.type = 'button';
+        if (year === NOW.getFullYear()) button.classList.add('today');
+        if (year === Number(item.date.slice(0, 4))) button.classList.add('sel');
+        button.addEventListener('click', () => {
+          if (view.mode === 'year') return commit({ date: `${year}-06-15`, precision: 'year' });
+          view.year = year;
+          if (view.year === NOW.getFullYear() && view.month > NOW.getMonth()) view.month = NOW.getMonth();
+          view.screen = 'days';
+          draw();
+        });
+        list.append(button);
+      }
+      return list;
+    }
+
+    function draw() {
+      root.replaceChildren();
+      const head = make({ tag: 'div', className: 'cal-head' });
+      const title = make({ tag: 'button', className: 'cal-title', html: `<span>${view.screen === 'years' ? 'Choose a year' : `${MONTHS[view.month]} ${view.year}`}</span>${view.mode === 'day' ? ICON_CARET : ''}` });
+      title.type = 'button';
+      title.setAttribute('aria-label', 'Choose a year');
+      if (view.mode === 'day') title.addEventListener('click', () => { view.screen = view.screen === 'years' ? 'days' : 'years'; draw(); });
+      else title.disabled = true;
+      head.append(title);
+
+      if (view.screen === 'days') {
+        const nav = make({ tag: 'div', className: 'cal-nav' });
+        const prev = make({ tag: 'button', html: ICON_PREV });
+        prev.type = 'button';
+        prev.setAttribute('aria-label', 'Previous month');
+        prev.disabled = view.year === FIRST_YEAR && view.month === 0;
+        prev.addEventListener('click', () => step(-1));
+        const next = make({ tag: 'button', html: ICON_NEXT });
+        next.type = 'button';
+        next.setAttribute('aria-label', 'Next month');
+        next.disabled = atCurrentMonth();
+        next.addEventListener('click', () => step(1));
+        nav.append(prev, next);
+        head.append(nav);
+      }
+      root.append(head, view.screen === 'days' ? drawDays() : drawYears());
+
+      const foot = make({ tag: 'div', className: 'cal-foot' });
+      const switcher = make({ tag: 'button', className: 'muted', text: view.mode === 'day' ? 'Only know the year?' : 'Pick an exact day' });
+      switcher.type = 'button';
+      switcher.addEventListener('click', () => {
+        view.mode = view.mode === 'day' ? 'year' : 'day';
+        view.screen = view.mode === 'year' ? 'years' : 'days';
+        draw();
+      });
+      foot.append(switcher);
+      if (view.mode === 'day') {
+        const today = make({ tag: 'button', text: 'Today' });
+        today.type = 'button';
+        today.addEventListener('click', () => commit({ date: TODAY, precision: 'day' }));
+        foot.append(today);
+      }
+      root.append(foot);
+
+      const selected = root.querySelector('.cal-year.sel');
+      const years = root.querySelector('.cal-years');
+      if (years && selected) years.scrollTop = selected.offsetTop - years.clientHeight / 2 + selected.clientHeight / 2;
+    }
+
+    draw();
+    document.body.append(backdrop, root);
+    const narrow = window.matchMedia('(max-width: 520px)').matches;
+    backdrop.hidden = !narrow;
+    if (!narrow) {
+      const box = anchor.getBoundingClientRect();
+      const width = root.offsetWidth;
+      const height = root.offsetHeight;
+      const below = box.bottom + 6 + height <= window.innerHeight || box.top - 6 - height < 0;
+      root.style.left = `${Math.max(8, Math.min(window.scrollX + box.right - width, window.scrollX + window.innerWidth - width - 8))}px`;
+      root.style.top = `${window.scrollY + (below ? box.bottom + 6 : box.top - 6 - height)}px`;
+    }
+
+    const onKey = (e) => { if (e.key === 'Escape') closeCalendar(); };
+    const onOutside = (e) => { if (!root.contains(e.target) && !anchor.contains(e.target)) closeCalendar(); };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onOutside, true);
+    anchor.setAttribute('aria-expanded', 'true');
+    openCal = { root, backdrop, anchor, onKey, onOutside };
+    (root.querySelector('.cal-day.sel') ?? root.querySelector('.cal-day:not(:disabled)') ?? root.querySelector('.cal-year.sel'))?.focus();
   }
 
   async function ensureProject() {
@@ -205,41 +396,13 @@
 
       const dateBox = document.createElement('div');
       dateBox.className = 'date';
-      const input = document.createElement('input');
-      input.setAttribute('aria-label', `Date for ${item.name}`);
-      const switcher = document.createElement('button');
-      switcher.type = 'button';
-      switcher.className = 'link small';
-      if (item.precision === 'year') {
-        input.type = 'text';
-        input.inputMode = 'numeric';
-        input.maxLength = 4;
-        input.value = item.date.slice(0, 4);
-        input.addEventListener('input', () => input.classList.toggle('bad', !validYear(input.value)));
-        input.addEventListener('change', () => {
-          if (!validYear(input.value)) return;
-          item.date = `${input.value}-06-15`;
-          item.dirty = true;
-          render();
-        });
-        switcher.textContent = 'Pick a day';
-        switcher.addEventListener('click', () => { item.precision = 'day'; item.dirty = true; render(); });
-      } else {
-        input.type = 'date';
-        input.min = '1880-01-01';
-        input.max = TODAY;
-        input.value = item.date;
-        input.addEventListener('click', () => openPicker(input));
-        input.addEventListener('change', () => {
-          if (!input.value) return;
-          item.date = input.value;
-          item.dirty = true;
-          render();
-        });
-        switcher.textContent = 'Year only';
-        switcher.addEventListener('click', () => { item.precision = 'year'; item.date = `${item.date.slice(0, 4)}-06-15`; item.dirty = true; render(); });
-      }
-      dateBox.append(input, switcher);
+      const dateButton = make({ tag: 'button', className: 'datebtn', html: `<span>${formatDate(item)}</span>${ICON_CALENDAR}` });
+      dateButton.type = 'button';
+      dateButton.setAttribute('aria-haspopup', 'dialog');
+      dateButton.setAttribute('aria-expanded', 'false');
+      dateButton.setAttribute('aria-label', `Date for ${item.name}: ${formatDate(item)}. Change date`);
+      dateButton.addEventListener('click', () => openCalendar({ item, anchor: dateButton }));
+      dateBox.append(dateButton);
 
       const remove = document.createElement('button');
       remove.className = 'x';
