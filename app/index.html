@@ -69,6 +69,22 @@
   button.link:hover { text-decoration-color: var(--ink); }
   [hidden] { display: none !important; }
   input[type=file] { display: none; }
+
+  @media (max-width: 520px) {
+    main { padding: 56px 0 100px; }
+    /* 16px keeps iPhones from zooming in when a field is focused */
+    .date input { font-size: 16px; }
+    .row { display: grid; grid-template-columns: 44px 1fr 32px; grid-template-areas: "thumb meta x" "thumb date x"; column-gap: 12px; row-gap: 6px; align-items: center; }
+    .thumb { grid-area: thumb; align-self: start; width: 44px; height: 44px; }
+    .meta { grid-area: meta; }
+    .date { grid-area: date; width: 140px; }
+    .x { grid-area: x; }
+    .actions button { flex: 1; }
+  }
+  @media (pointer: coarse) {
+    .x { width: 40px; height: 40px; margin: -8px; }
+    button.primary, button.ghost { min-height: 44px; }
+  }
 </style>
 </head>
 <body>

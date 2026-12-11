@@ -11,7 +11,7 @@
 <style>
   :root { --bg: #fff; }
   * { box-sizing: border-box; margin: 0; }
-  html, body { height: 100%; overflow: hidden; background: var(--bg); font-family: 'Geist', system-ui, sans-serif; }
+  html, body { height: 100%; height: 100dvh; overflow: hidden; -webkit-tap-highlight-color: transparent; background: var(--bg); font-family: 'Geist', system-ui, sans-serif; }
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 36px); user-select: none; -webkit-user-select: none; }
 
   .media { position: relative; width: min(520px, 86vw); height: min(58vh, 640px); }
@@ -155,6 +155,20 @@
     const here = stops.reduce((best, s, i) => (Math.abs(s - target) < Math.abs(stops[best] - target) ? i : best), 0);
     if (e.key === 'ArrowRight') target = stops[Math.min(here + 1, stops.length - 1)];
     if (e.key === 'ArrowLeft') target = stops[Math.max(here - 1, 0)];
+  });
+
+  // on a phone, swiping the photo itself steps to the next or previous one
+  let swipeStart = null;
+  mediaEl.style.touchAction = 'pan-y';
+  mediaEl.addEventListener('pointerdown', (e) => { swipeStart = e.pointerType === 'mouse' ? null : e.clientX; });
+  mediaEl.addEventListener('pointercancel', () => { swipeStart = null; });
+  mediaEl.addEventListener('pointerup', (e) => {
+    if (swipeStart === null) return;
+    const dx = e.clientX - swipeStart;
+    swipeStart = null;
+    if (Math.abs(dx) < 40) return;
+    const here = stops.reduce((best, s, i) => (Math.abs(s - target) < Math.abs(stops[best] - target) ? i : best), 0);
+    target = stops[dx < 0 ? Math.min(here + 1, stops.length - 1) : Math.max(here - 1, 0)];
   });
 
   const lerp = (a, b, t) => a + (b - a) * t;
