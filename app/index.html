@@ -45,10 +45,15 @@
   .name { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tag { margin-top: 3px; font: 400 12px var(--mono); color: var(--muted); }
   .tag.check { color: var(--accent); }
-  .date { flex: none; width: 112px; }
+  .date { flex: none; width: 150px; }
   .date input { margin-top: 0; padding: 5px 0; font: 400 14px var(--mono); font-variant-numeric: tabular-nums; border-bottom-color: transparent; }
   .date input:hover, .date input:focus { border-bottom-color: var(--ink); }
   .date input.bad { border-bottom-color: var(--accent); }
+  .date input[type=date] { width: 100%; min-height: 30px; padding: 5px 0; font-family: inherit; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; outline: none; }
+  .date input[type=date]:hover, .date input[type=date]:focus { border-bottom-color: var(--ink); }
+  .date input[type=date]::-webkit-calendar-picker-indicator { opacity: 0.4; cursor: pointer; }
+  .date input[type=date]:hover::-webkit-calendar-picker-indicator { opacity: 0.8; }
+  button.link.small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
   .x { flex: none; width: 24px; height: 24px; border: 0; background: transparent; color: #b5ad9d; font: inherit; font-size: 18px; cursor: pointer; }
   .x:hover { color: var(--ink); }
 
@@ -128,7 +133,7 @@
 
 <script>
   const $ = (id) => document.getElementById(id);
-  const state = { id: null, key: null, items: [], uploading: 0, total: 0, done: 0, failed: [] };
+  const state = { id: null, key: null, order: [], items: [], uploading: 0, total: 0, done: 0, failed: [] };
 
   const CONFIDENCE = {
     camera: { text: 'Date from the camera', check: false },
@@ -139,18 +144,17 @@
     you: { text: 'Date set by you', check: false },
   };
 
-  // accepts 2003, 2003-06 or 2003-06-15; a bare year lands mid-year
-  function parseDate(text) {
-    const value = text.trim();
-    let match = value.match(/^(\d{4})$/);
-    if (match) return { date: `${match[1]}-06-15`, precision: 'year' };
-    match = value.match(/^(\d{4})-(\d{2})$/);
-    if (match) return { date: `${match[1]}-${match[2]}-15`, precision: 'day' };
-    match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (!match) return null;
-    const probe = new Date(`${value}T12:00:00Z`);
-    if (Number.isNaN(probe.getTime()) || probe.toISOString().slice(0, 10) !== value) return null;
-    return { date: value, precision: 'day' };
+  const TODAY = new Date().toISOString().slice(0, 10);
+  const validYear = (text) => /^\d{4}$/.test(text) && Number(text) >= 1880 && Number(text) <= Number(TODAY.slice(0, 4)) + 1;
+
+  /** Opens the calendar when the field itself is clicked, not just its small icon. */
+  function openPicker(input) {
+    if (typeof input.showPicker !== 'function') return;
+    try {
+      input.showPicker();
+    } catch (err) {
+      console.warn('calendar could not open', err);
+    }
   }
 
   async function ensureProject() {
@@ -168,9 +172,18 @@
   const api = (path, options = {}) => fetch(path, { ...options, headers: { ...options.headers, 'x-owner-key': state.key ?? '' } });
   const thumbFor = (item) => `/m/${state.id}/${item.still ?? ''}?key=${state.key}`;
 
+  const needsCheckFirst = (it) => CONFIDENCE[it.confidence]?.check && !it.dirty;
+  /** Dates we are unsure about come first, then everything oldest to newest. */
+  const sortForReview = (items) => items.sort((a, b) => Number(needsCheckFirst(b)) - Number(needsCheckFirst(a)) || a.date.localeCompare(b.date));
+
   function render() {
-    const needsCheck = (it) => CONFIDENCE[it.confidence]?.check && !it.dirty;
-    const sorted = [...state.items].sort((a, b) => Number(needsCheck(b)) - Number(needsCheck(a)) || a.date.localeCompare(b.date));
+    const known = new Set(state.items.map((it) => it.id));
+    state.order = state.order.filter((id) => known.has(id));
+    const placed = new Set(state.order);
+    const arrived = state.items.filter((it) => !placed.has(it.id));
+    state.order.push(...arrived.map((it) => it.id));
+    const byId = new Map(state.items.map((it) => [it.id, it]));
+    const sorted = state.order.map((id) => byId.get(id));
     $('list').replaceChildren(...sorted.map((item) => {
       const row = document.createElement('div');
       row.className = 'row';
@@ -193,19 +206,40 @@
       const dateBox = document.createElement('div');
       dateBox.className = 'date';
       const input = document.createElement('input');
-      input.type = 'text';
-      input.value = item.precision === 'year' ? item.date.slice(0, 4) : item.date;
       input.setAttribute('aria-label', `Date for ${item.name}`);
-      input.addEventListener('input', () => input.classList.toggle('bad', !parseDate(input.value)));
-      input.addEventListener('change', () => {
-        const parsed = parseDate(input.value);
-        if (!parsed) return;
-        item.date = parsed.date;
-        item.precision = parsed.precision;
-        item.dirty = true;
-        render();
-      });
-      dateBox.append(input);
+      const switcher = document.createElement('button');
+      switcher.type = 'button';
+      switcher.className = 'link small';
+      if (item.precision === 'year') {
+        input.type = 'text';
+        input.inputMode = 'numeric';
+        input.maxLength = 4;
+        input.value = item.date.slice(0, 4);
+        input.addEventListener('input', () => input.classList.toggle('bad', !validYear(input.value)));
+        input.addEventListener('change', () => {
+          if (!validYear(input.value)) return;
+          item.date = `${input.value}-06-15`;
+          item.dirty = true;
+          render();
+        });
+        switcher.textContent = 'Pick a day';
+        switcher.addEventListener('click', () => { item.precision = 'day'; item.dirty = true; render(); });
+      } else {
+        input.type = 'date';
+        input.min = '1880-01-01';
+        input.max = TODAY;
+        input.value = item.date;
+        input.addEventListener('click', () => openPicker(input));
+        input.addEventListener('change', () => {
+          if (!input.value) return;
+          item.date = input.value;
+          item.dirty = true;
+          render();
+        });
+        switcher.textContent = 'Year only';
+        switcher.addEventListener('click', () => { item.precision = 'year'; item.date = `${item.date.slice(0, 4)}-06-15`; item.dirty = true; render(); });
+      }
+      dateBox.append(input, switcher);
 
       const remove = document.createElement('button');
       remove.className = 'x';
@@ -220,11 +254,11 @@
       return row;
     }));
 
-    const checks = state.items.filter(needsCheck).length;
+    const checks = state.items.filter(needsCheckFirst).length;
     $('review').hidden = state.items.length === 0;
     $('reviewNote').textContent = checks
       ? `${checks} ${checks === 1 ? 'photo has' : 'photos have'} a date we are not sure about. They are listed first. For old prints, a year is enough.`
-      : 'All dates look good. Fix any that are off, or build the timeline.';
+      : 'Fix any dates that are off.';
     $('build').disabled = state.uploading > 0 || state.items.length === 0;
   }
 
@@ -272,6 +306,10 @@
       }
     };
     await Promise.all([worker(), worker(), worker()]);
+    state.order = [];
+    sortForReview(state.items);
+    state.order = state.items.map((it) => it.id);
+    render();
   }
 
   async function build() {
@@ -359,6 +397,7 @@
     const project = await res.json();
     state.id = match[1];
     state.items = project.items;
+    sortForReview(state.items);
     $('title').value = project.title === 'Untitled' ? '' : project.title;
     render();
   }
